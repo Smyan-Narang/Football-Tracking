@@ -1,6 +1,6 @@
 import sys 
 sys.path.append('../')
-from FootballTracking.utils import get_center_of_bbox, measure_distance
+from utils import get_center_of_bbox, measure_distance
 
 class PlayerBallAssigner():
     def __init__(self):

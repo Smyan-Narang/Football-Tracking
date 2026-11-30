@@ -7,12 +7,15 @@ import pandas as pd
 import cv2
 import sys 
 sys.path.append('../')
-from FootballTracking.utils import get_center_of_bbox, get_bbox_width, get_foot_position
+from utils import get_center_of_bbox, get_bbox_width, get_foot_position
 
 class Tracker:
-    def __init__(self, model_path):
-        self.model = YOLO(model_path) 
+    def __init__(self, model_path, imgsz=1280):
+        self.model = YOLO(model_path)
         self.tracker = sv.ByteTrack()
+        # Must match the imgsz the model was trained at (finetune_ball.py uses 1280).
+        # At 640 the ball shrinks to a few pixels and gets missed.
+        self.imgsz = imgsz
 
     def add_position_to_tracks(sekf,tracks):
         for object, object_tracks in tracks.items():
@@ -46,7 +49,7 @@ class Tracker:
         batch_size=20 
         detections = [] 
         for i in range(0,len(frames),batch_size):
-            detections_batch = self.model.predict(frames[i:i+batch_size],conf=0.1)
+            detections_batch = self.model.predict(frames[i:i+batch_size],conf=0.1,imgsz=self.imgsz,verbose=False)
             detections += detections_batch
         return detections
 
@@ -95,12 +98,13 @@ class Tracker:
                 if cls_id == cls_names_inv['referee']:
                     tracks["referees"][frame_num][track_id] = {"bbox":bbox}
             
-            for frame_detection in detection_supervision:
-                bbox = frame_detection[0].tolist()
-                cls_id = frame_detection[3]
-
-                if cls_id == cls_names_inv['ball']:
-                    tracks["ball"][frame_num][1] = {"bbox":bbox}
+            # Keep only the most confident ball (previously the last one won,
+            # so a low-conf false positive could overwrite the real ball)
+            ball_mask = detection_supervision.class_id == cls_names_inv['ball']
+            if ball_mask.any():
+                ball_dets = detection_supervision[ball_mask]
+                best = int(np.argmax(ball_dets.confidence))
+                tracks["ball"][frame_num][1] = {"bbox": ball_dets.xyxy[best].tolist()}
 
         if stub_path is not None:
             with open(stub_path,'wb') as f:

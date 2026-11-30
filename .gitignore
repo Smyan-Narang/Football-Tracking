@@ -1,0 +1,9 @@
+venv/
+.venv/
+runs/
+__pycache__/
+*.pyc
+yolov8s.pt
+.snapshots/
+*.cache
+training/data/data_abs.yaml
